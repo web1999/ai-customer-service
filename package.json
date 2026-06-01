@@ -1,0 +1,27 @@
+{
+  "name": "ai-customer-service",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Deployment edition AI customer service system.",
+  "workspaces": [
+    "server",
+    "admin-web",
+    "introduce-web",
+    "web-widget"
+  ],
+  "scripts": {
+    "dev:server": "npm --workspace server run start:dev",
+    "dev:admin": "npm --workspace admin-web run dev",
+    "dev:intro": "npm --workspace introduce-web run dev",
+    "build:server": "npm --workspace server run build",
+    "build:admin": "npm --workspace admin-web run build",
+    "build:intro": "npm --workspace introduce-web run build",
+    "build:widget": "npm --workspace web-widget run build",
+    "prisma:generate": "npm --workspace server run prisma:generate",
+    "prisma:validate": "npm --workspace server run prisma:validate"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}

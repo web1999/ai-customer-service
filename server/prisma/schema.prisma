@@ -1,0 +1,451 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Tenant {
+  id                  BigInt               @id @default(autoincrement())
+  tenantName          String               @map("tenant_name") @db.VarChar(100)
+  tenantCode          String               @unique @map("tenant_code") @db.VarChar(64)
+  contactName         String               @default("") @map("contact_name") @db.VarChar(64)
+  contactPhone        String               @default("") @map("contact_phone") @db.VarChar(32)
+  contactEmail        String               @default("") @map("contact_email") @db.VarChar(128)
+  allowedChannelTypes Json                 @default("[]") @map("allowed_channel_types")
+  rateLimitPerMinute  Int                  @default(60) @map("rate_limit_per_minute")
+  status              Int                  @default(1) @db.SmallInt
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted           Boolean              @default(false) @map("is_deleted")
+  remark              String               @default("") @db.VarChar(255)
+  adminUsers          AdminUser[]
+  modelConfigs        ModelConfig[]
+  prompts             Prompt[]
+  knowledgeBases      KnowledgeBase[]
+  knowledgeCategories KnowledgeCategory[]
+  knowledgeFaqs       KnowledgeFaq[]
+  bots                Bot[]
+  botKnowledgeLinks   BotKnowledge[]
+  channels            Channel[]
+  channelUsers        ChannelUser[]
+  conversations       Conversation[]
+  chatRecords         ChatRecord[]
+  systemSettings      SystemSetting[]
+  subscriptions       TenantSubscription[]
+  monthlyUsages       TenantUsageMonthly[]
+
+  @@index([status], map: "idx_tenant_status")
+  @@map("t_tenant")
+}
+
+model Plan {
+  id            BigInt               @id @default(autoincrement())
+  planCode      String               @unique @map("plan_code") @db.VarChar(64)
+  planName      String               @map("plan_name") @db.VarChar(100)
+  features      Json                 @default("{}")
+  limits        Json                 @default("{}")
+  status        Int                  @default(1) @db.SmallInt
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted     Boolean              @default(false) @map("is_deleted")
+  remark        String               @default("") @db.VarChar(255)
+  subscriptions TenantSubscription[]
+
+  @@index([status], map: "idx_plan_status")
+  @@map("t_plan")
+}
+
+model TenantSubscription {
+  id        BigInt    @id @default(autoincrement())
+  tenantId  BigInt    @map("tenant_id")
+  planId    BigInt    @map("plan_id")
+  startedAt DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  expiredAt DateTime? @map("expired_at") @db.Timestamptz(6)
+  status    Int       @default(1) @db.SmallInt
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted Boolean   @default(false) @map("is_deleted")
+  remark    String    @default("") @db.VarChar(255)
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  plan      Plan      @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, status], map: "idx_tenant_subscription_tenant")
+  @@index([planId, status], map: "idx_tenant_subscription_plan")
+  @@map("t_tenant_subscription")
+}
+
+model TenantUsageMonthly {
+  id               BigInt   @id @default(autoincrement())
+  tenantId         BigInt   @map("tenant_id")
+  month            String   @db.VarChar(7)
+  messageCount     Int      @default(0) @map("message_count")
+  aiReplyCount     Int      @default(0) @map("ai_reply_count")
+  fallbackCount    Int      @default(0) @map("fallback_count")
+  promptTokens     Int      @default(0) @map("prompt_tokens")
+  completionTokens Int      @default(0) @map("completion_tokens")
+  totalTokens      Int      @default(0) @map("total_tokens")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  tenant           Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, month], map: "idx_tenant_usage_monthly_unique")
+  @@map("t_tenant_usage_monthly")
+}
+
+model AdminUser {
+  id           BigInt    @id @default(autoincrement())
+  tenantId     BigInt?   @map("tenant_id")
+  userRole     String    @default("tenant_admin") @map("user_role") @db.VarChar(32)
+  username     String    @unique @db.VarChar(64)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  displayName  String    @default("") @map("display_name") @db.VarChar(64)
+  avatarUrl    String    @default("") @map("avatar_url") @db.VarChar(500)
+  status       Int       @default(1) @db.SmallInt
+  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(6)
+  lastLoginIp  String    @default("") @map("last_login_ip") @db.VarChar(64)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted    Boolean   @default(false) @map("is_deleted")
+  remark       String    @default("") @db.VarChar(255)
+  tenant       Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId], map: "idx_admin_user_tenant")
+  @@index([userRole], map: "idx_admin_user_role")
+  @@index([status], map: "idx_admin_user_status")
+  @@map("t_admin_user")
+}
+
+model ModelConfig {
+  id                 BigInt       @id @default(autoincrement())
+  tenantId           BigInt       @map("tenant_id")
+  configName         String       @map("config_name") @db.VarChar(100)
+  providerName       String       @default("") @map("provider_name") @db.VarChar(100)
+  providerType       String       @default("openai_compatible") @map("provider_type") @db.VarChar(64)
+  modelUsage         String       @default("chat") @map("model_usage") @db.VarChar(32)
+  baseUrl            String       @map("base_url") @db.VarChar(500)
+  apiKeyCipher       String       @default("") @map("api_key_cipher")
+  modelName          String       @map("model_name") @db.VarChar(128)
+  embeddingDimension Int          @default(0) @map("embedding_dimension")
+  temperature        Decimal      @default(0.70) @db.Decimal(4, 2)
+  maxTokens          Int          @default(1024) @map("max_tokens")
+  timeoutMs          Int          @default(60000) @map("timeout_ms")
+  isDefault          Boolean      @default(false) @map("is_default")
+  status             Int          @default(1) @db.SmallInt
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted          Boolean      @default(false) @map("is_deleted")
+  remark             String       @default("") @db.VarChar(255)
+  tenant             Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  bots               Bot[]
+  chatRecords        ChatRecord[]
+
+  @@index([tenantId, status], map: "idx_model_config_tenant_status")
+  @@index([tenantId, modelUsage, isDefault], map: "idx_model_config_tenant_default")
+  @@index([status], map: "idx_model_config_status")
+  @@index([modelUsage, isDefault], map: "idx_model_config_default")
+  @@index([modelUsage, status], map: "idx_model_config_usage_status")
+  @@map("t_model_config")
+}
+
+model Prompt {
+  id            BigInt       @id @default(autoincrement())
+  tenantId      BigInt       @map("tenant_id")
+  promptName    String       @map("prompt_name") @db.VarChar(100)
+  systemPrompt  String       @map("system_prompt")
+  replyStyle    String       @default("") @map("reply_style")
+  forbiddenRule String       @default("") @map("forbidden_rule")
+  fallbackRule  String       @default("") @map("fallback_rule")
+  status        Int          @default(1) @db.SmallInt
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted     Boolean      @default(false) @map("is_deleted")
+  remark        String       @default("") @db.VarChar(255)
+  tenant        Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  bots          Bot[]
+  chatRecords   ChatRecord[]
+
+  @@index([tenantId, status], map: "idx_prompt_tenant_status")
+  @@index([status], map: "idx_prompt_status")
+  @@map("t_prompt")
+}
+
+model KnowledgeBase {
+  id          BigInt              @id @default(autoincrement())
+  tenantId    BigInt              @map("tenant_id")
+  baseName    String              @map("base_name") @db.VarChar(100)
+  description String              @default("")
+  status      Int                 @default(1) @db.SmallInt
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted   Boolean             @default(false) @map("is_deleted")
+  remark      String              @default("") @db.VarChar(255)
+  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  categories  KnowledgeCategory[]
+  faqs        KnowledgeFaq[]
+  botLinks    BotKnowledge[]
+
+  @@index([tenantId, status], map: "idx_knowledge_base_tenant_status")
+  @@index([status], map: "idx_knowledge_base_status")
+  @@map("t_knowledge_base")
+}
+
+model KnowledgeCategory {
+  id           BigInt         @id @default(autoincrement())
+  tenantId     BigInt         @map("tenant_id")
+  baseId       BigInt         @map("base_id")
+  categoryName String         @map("category_name") @db.VarChar(100)
+  sortOrder    Int            @default(0) @map("sort_order")
+  status       Int            @default(1) @db.SmallInt
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted    Boolean        @default(false) @map("is_deleted")
+  remark       String         @default("") @db.VarChar(255)
+  tenant       Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  base         KnowledgeBase  @relation(fields: [baseId], references: [id], onDelete: Restrict)
+  faqs         KnowledgeFaq[]
+
+  @@index([tenantId, status], map: "idx_knowledge_category_tenant_status")
+  @@index([baseId, status, sortOrder], map: "idx_knowledge_category_base")
+  @@map("t_knowledge_category")
+}
+
+model KnowledgeFaq {
+  id                 BigInt                 @id @default(autoincrement())
+  tenantId           BigInt                 @map("tenant_id")
+  baseId             BigInt                 @map("base_id")
+  categoryId         BigInt?                @map("category_id")
+  question           String
+  answer             String
+  keywordText        String                 @default("") @map("keyword_text")
+  embedding          Unsupported("vector")?
+  embeddingModelId   BigInt?                @map("embedding_model_id")
+  embeddingModelName String                 @default("") @map("embedding_model_name") @db.VarChar(128)
+  embeddingUpdatedAt DateTime?              @map("embedding_updated_at") @db.Timestamptz(6)
+  sortOrder          Int                    @default(0) @map("sort_order")
+  status             Int                    @default(1) @db.SmallInt
+  createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted          Boolean                @default(false) @map("is_deleted")
+  remark             String                 @default("") @db.VarChar(255)
+  tenant             Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  base               KnowledgeBase          @relation(fields: [baseId], references: [id], onDelete: Restrict)
+  category           KnowledgeCategory?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  chatRecords        ChatRecord[]
+
+  @@index([tenantId, status], map: "idx_knowledge_faq_tenant_status")
+  @@index([baseId, status, sortOrder], map: "idx_knowledge_faq_base")
+  @@index([categoryId, status, sortOrder], map: "idx_knowledge_faq_category")
+  @@map("t_knowledge_faq")
+}
+
+model Bot {
+  id                BigInt         @id @default(autoincrement())
+  tenantId          BigInt         @map("tenant_id")
+  botName           String         @map("bot_name") @db.VarChar(100)
+  description       String         @default("")
+  welcomeMessage    String         @default("") @map("welcome_message")
+  defaultReply      String         @default("") @map("default_reply")
+  manualContact     String         @default("") @map("manual_contact")
+  fallbackReply     String         @default("") @map("fallback_reply")
+  modelId           BigInt?        @map("model_id")
+  promptId          BigInt?        @map("prompt_id")
+  replyMode         String         @default("faq_chat") @map("reply_mode") @db.VarChar(32)
+  unknownAnswerMode String         @default("fallback_only") @map("unknown_answer_mode") @db.VarChar(32)
+  isAiEnabled       Boolean        @default(true) @map("is_ai_enabled")
+  status            Int            @default(1) @db.SmallInt
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted         Boolean        @default(false) @map("is_deleted")
+  remark            String         @default("") @db.VarChar(255)
+  tenant            Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  model             ModelConfig?   @relation(fields: [modelId], references: [id], onDelete: SetNull)
+  prompt            Prompt?        @relation(fields: [promptId], references: [id], onDelete: SetNull)
+  knowledgeLinks    BotKnowledge[]
+  channels          Channel[]
+  conversations     Conversation[]
+  chatRecords       ChatRecord[]
+
+  @@index([tenantId, status], map: "idx_bot_tenant_status")
+  @@index([modelId], map: "idx_bot_model")
+  @@index([promptId], map: "idx_bot_prompt")
+  @@index([status, replyMode], map: "idx_bot_status")
+  @@map("t_bot")
+}
+
+model BotKnowledge {
+  id        BigInt        @id @default(autoincrement())
+  tenantId  BigInt        @map("tenant_id")
+  botId     BigInt        @map("bot_id")
+  baseId    BigInt        @map("base_id")
+  sortOrder Int           @default(0) @map("sort_order")
+  status    Int           @default(1) @db.SmallInt
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted Boolean       @default(false) @map("is_deleted")
+  remark    String        @default("") @db.VarChar(255)
+  tenant    Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  bot       Bot           @relation(fields: [botId], references: [id], onDelete: Restrict)
+  base      KnowledgeBase @relation(fields: [baseId], references: [id], onDelete: Restrict)
+
+  @@unique([botId, baseId], map: "idx_bot_knowledge_unique")
+  @@index([tenantId, status], map: "idx_bot_knowledge_tenant_status")
+  @@index([botId, status, sortOrder], map: "idx_bot_knowledge_bot")
+  @@map("t_bot_knowledge")
+}
+
+model Channel {
+  id                   BigInt         @id @default(autoincrement())
+  tenantId             BigInt         @map("tenant_id")
+  channelName          String         @map("channel_name") @db.VarChar(100)
+  channelKey           String         @unique @map("channel_key") @db.VarChar(64)
+  channelType          String         @map("channel_type") @db.VarChar(32)
+  appId                String         @default("") @map("app_id") @db.VarChar(128)
+  appSecretCipher      String         @default("") @map("app_secret_cipher")
+  tokenCipher          String         @default("") @map("token_cipher")
+  aesKeyCipher         String         @default("") @map("aes_key_cipher")
+  botId                BigInt?        @map("bot_id")
+  callbackUrl          String         @default("") @map("callback_url") @db.VarChar(500)
+  allowedOrigins       Json           @default("[]") @map("allowed_origins")
+  widgetTitle          String         @default("") @map("widget_title") @db.VarChar(100)
+  widgetPrimaryColor   String         @default("") @map("widget_primary_color") @db.VarChar(32)
+  widgetWelcomeMessage String         @default("") @map("widget_welcome_message")
+  status               Int            @default(1) @db.SmallInt
+  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted            Boolean        @default(false) @map("is_deleted")
+  remark               String         @default("") @db.VarChar(255)
+  tenant               Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  bot                  Bot?           @relation(fields: [botId], references: [id], onDelete: SetNull)
+  users                ChannelUser[]
+  conversations        Conversation[]
+  chatRecords          ChatRecord[]
+
+  @@index([tenantId, status], map: "idx_channel_tenant_status")
+  @@index([channelType, status], map: "idx_channel_type_status")
+  @@index([botId], map: "idx_channel_bot")
+  @@map("t_channel")
+}
+
+model ChannelUser {
+  id             BigInt         @id @default(autoincrement())
+  tenantId       BigInt         @map("tenant_id")
+  channelId      BigInt         @map("channel_id")
+  externalUserId String         @map("external_user_id") @db.VarChar(128)
+  nickname       String         @default("") @db.VarChar(100)
+  avatarUrl      String         @default("") @map("avatar_url") @db.VarChar(500)
+  lastMessageAt  DateTime?      @map("last_message_at") @db.Timestamptz(6)
+  status         Int            @default(1) @db.SmallInt
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted      Boolean        @default(false) @map("is_deleted")
+  remark         String         @default("") @db.VarChar(255)
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  channel        Channel        @relation(fields: [channelId], references: [id], onDelete: Restrict)
+  conversations  Conversation[]
+
+  @@unique([channelId, externalUserId], map: "idx_channel_user_unique")
+  @@index([tenantId, status], map: "idx_channel_user_tenant_status")
+  @@index([channelId, lastMessageAt], map: "idx_channel_user_last_message")
+  @@map("t_channel_user")
+}
+
+model Conversation {
+  id             BigInt       @id @default(autoincrement())
+  tenantId       BigInt       @map("tenant_id")
+  channelId      BigInt       @map("channel_id")
+  botId          BigInt?      @map("bot_id")
+  channelUserId  BigInt?      @map("channel_user_id")
+  externalUserId String       @map("external_user_id") @db.VarChar(128)
+  lastMessageAt  DateTime?    @map("last_message_at") @db.Timestamptz(6)
+  messageCount   Int          @default(0) @map("message_count")
+  status         Int          @default(1) @db.SmallInt
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted      Boolean      @default(false) @map("is_deleted")
+  remark         String       @default("") @db.VarChar(255)
+  tenant         Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  channel        Channel      @relation(fields: [channelId], references: [id], onDelete: Restrict)
+  bot            Bot?         @relation(fields: [botId], references: [id], onDelete: SetNull)
+  channelUser    ChannelUser? @relation(fields: [channelUserId], references: [id], onDelete: SetNull)
+  chatRecords    ChatRecord[]
+
+  @@unique([channelId, externalUserId], map: "idx_conversation_unique")
+  @@index([tenantId, status], map: "idx_conversation_tenant_status")
+  @@index([channelId, lastMessageAt], map: "idx_conversation_channel_last")
+  @@index([botId, lastMessageAt], map: "idx_conversation_bot_last")
+  @@map("t_conversation")
+}
+
+model ChatRecord {
+  id                BigInt        @id @default(autoincrement())
+  tenantId          BigInt        @map("tenant_id")
+  conversationId    BigInt?       @map("conversation_id")
+  channelId         BigInt?       @map("channel_id")
+  botId             BigInt?       @map("bot_id")
+  modelId           BigInt?       @map("model_id")
+  promptId          BigInt?       @map("prompt_id")
+  hitFaqId          BigInt?       @map("hit_faq_id")
+  externalUserId    String        @default("") @map("external_user_id") @db.VarChar(128)
+  externalMessageId String        @default("") @map("external_message_id") @db.VarChar(128)
+  messageType       String        @default("text") @map("message_type") @db.VarChar(32)
+  userQuestion      String        @map("user_question")
+  aiReply           String        @default("") @map("ai_reply")
+  hitFaqIds         Json          @default("[]") @map("hit_faq_ids")
+  hitFaqText        String        @default("") @map("hit_faq_text")
+  replyMode         String        @default("faq_chat") @map("reply_mode") @db.VarChar(32)
+  isSuccess         Boolean       @default(true) @map("is_success")
+  isFallback        Boolean       @default(false) @map("is_fallback")
+  fallbackType      String        @default("none") @map("fallback_type") @db.VarChar(32)
+  isNeedHuman       Boolean       @default(false) @map("is_need_human")
+  failureReason     String        @default("") @map("failure_reason")
+  errorMessage      String        @default("") @map("error_message")
+  latencyMs         Int           @default(0) @map("latency_ms")
+  promptTokens      Int           @default(0) @map("prompt_tokens")
+  completionTokens  Int           @default(0) @map("completion_tokens")
+  totalTokens       Int           @default(0) @map("total_tokens")
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted         Boolean       @default(false) @map("is_deleted")
+  remark            String        @default("") @db.VarChar(255)
+  tenant            Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  conversation      Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  channel           Channel?      @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  bot               Bot?          @relation(fields: [botId], references: [id], onDelete: SetNull)
+  model             ModelConfig?  @relation(fields: [modelId], references: [id], onDelete: SetNull)
+  prompt            Prompt?       @relation(fields: [promptId], references: [id], onDelete: SetNull)
+  hitFaq            KnowledgeFaq? @relation(fields: [hitFaqId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt], map: "idx_chat_record_tenant_created")
+  @@index([createdAt], map: "idx_chat_record_created")
+  @@index([channelId, createdAt], map: "idx_chat_record_channel_created")
+  @@index([botId, createdAt], map: "idx_chat_record_bot_created")
+  @@index([isFallback, createdAt], map: "idx_chat_record_fallback_created")
+  @@index([isSuccess, createdAt], map: "idx_chat_record_success_created")
+  @@index([fallbackType, createdAt], map: "idx_chat_record_fallback_type")
+  @@index([isNeedHuman, createdAt], map: "idx_chat_record_need_human")
+  @@map("t_chat_record")
+}
+
+model SystemSetting {
+  id           BigInt   @id @default(autoincrement())
+  tenantId     BigInt   @map("tenant_id")
+  settingKey   String   @map("setting_key") @db.VarChar(100)
+  settingValue String   @default("") @map("setting_value")
+  valueType    String   @default("string") @map("value_type") @db.VarChar(32)
+  groupName    String   @default("system") @map("group_name") @db.VarChar(64)
+  isPublic     Boolean  @default(false) @map("is_public")
+  status       Int      @default(1) @db.SmallInt
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isDeleted    Boolean  @default(false) @map("is_deleted")
+  remark       String   @default("") @db.VarChar(255)
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, settingKey], map: "idx_system_setting_tenant_key")
+  @@index([tenantId, groupName, status], map: "idx_system_setting_tenant_group")
+  @@index([groupName, status], map: "idx_system_setting_group")
+  @@map("t_system_setting")
+}
